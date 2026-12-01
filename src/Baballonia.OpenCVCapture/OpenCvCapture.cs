@@ -57,13 +57,30 @@ public sealed class OpenCvCapture(string source, ILogger<OpenCvCapture> logger) 
             }
         }
 
-        // ===== PATCH: 强制 MJPG =====
-        _videoCapture.Set(VideoCaptureProperties.FourCC, 1196444237);  // "MJPG" FOURCC int 值，不依赖包装类常量
+        // ===== PATCH: 强制 MJPG (修正顺序) =====
+        // 2. 第一次设置 FourCC：告知驱动意图
+        _videoCapture.Set(VideoCaptureProperties.FourCC, 1196444237); // "MJPG"
+
+        // 3. 设置分辨率（这一步仍可能重置 FourCC，所以后面要再设一次）
         _videoCapture.Set(VideoCaptureProperties.FrameWidth, 320);
         _videoCapture.Set(VideoCaptureProperties.FrameHeight, 240);
-        _videoCapture.Set(VideoCaptureProperties.Fps, 120);
 
-        // 回读实际协商结果并打日志
+        // 4. 暂时不要设置 FPS！先让驱动基于 MJPG + 320x240 自动协商最高帧率。
+        // _videoCapture.Set(VideoCaptureProperties.Fps, 120);  // 暂时注释掉
+
+        // 5. 关键：在所有属性设置完毕后，再次设置 FourCC，纠正可能的覆盖
+        _videoCapture.Set(VideoCaptureProperties.FourCC, 1196444237); // "MJPG" (再次)
+
+        // 6. 不要立即回读！先丢弃几帧，给驱动足够时间完成模式切换
+        using (var warmup = new Mat())
+        {
+            for (int i = 0; i < 5; i++)
+            {
+                _videoCapture.Read(warmup);
+            }
+        }
+
+        // 7. 现在再回读实际协商结果并打日志
         var actualFourcc = Convert.ToInt32(_videoCapture.Get(VideoCaptureProperties.FourCC));
         var actualW = (int)_videoCapture.Get(VideoCaptureProperties.FrameWidth);
         var actualH = (int)_videoCapture.Get(VideoCaptureProperties.FrameHeight);
