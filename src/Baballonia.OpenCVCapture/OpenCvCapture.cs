@@ -57,6 +57,11 @@ public sealed class OpenCvCapture(string source, ILogger<OpenCvCapture> logger) 
             }
         }
 
+        _videoCapture.Set(VideoCaptureProperties.FourCC, FourCC.MJPG);
+        _videoCapture.Set(VideoCaptureProperties.FrameWidth, 320);
+        _videoCapture.Set(VideoCaptureProperties.FrameHeight, 240);
+        _videoCapture.Set(VideoCaptureProperties.Fps, 120);
+
         // Handle edge case cameras like the Varjo Aero that send frames in YUV
         // This won't activate the IR illuminators, but it's a good idea to standardize inputs
         _videoCapture.ConvertRgb = true;
