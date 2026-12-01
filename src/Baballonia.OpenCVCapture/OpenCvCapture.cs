@@ -57,10 +57,22 @@ public sealed class OpenCvCapture(string source, ILogger<OpenCvCapture> logger) 
             }
         }
 
-        _videoCapture.Set(VideoCaptureProperties.FourCC, FourCC.MJPG);
+        // ===== PATCH: 强制 MJPG =====
+        _videoCapture.Set(VideoCaptureProperties.FourCC, 1196444237);  // "MJPG" FOURCC int 值，不依赖包装类常量
         _videoCapture.Set(VideoCaptureProperties.FrameWidth, 320);
         _videoCapture.Set(VideoCaptureProperties.FrameHeight, 240);
         _videoCapture.Set(VideoCaptureProperties.Fps, 120);
+
+        // 回读实际协商结果并打日志
+        var actualFourcc = Convert.ToInt32(_videoCapture.Get(VideoCaptureProperties.FourCC));
+        var actualW = (int)_videoCapture.Get(VideoCaptureProperties.FrameWidth);
+        var actualH = (int)_videoCapture.Get(VideoCaptureProperties.FrameHeight);
+        var actualFps = _videoCapture.Get(VideoCaptureProperties.Fps);
+        var fourccTag = new string(new[] {
+            (char)(actualFourcc & 0xFF), (char)((actualFourcc >> 8) & 0xFF),
+            (char)((actualFourcc >> 16) & 0xFF), (char)((actualFourcc >> 24) & 0xFF) });
+        logger.LogInformation("Negotiated: {Fourcc} {W}x{H}@{Fps:0.#}fps (requested MJPG 320x240@120)",
+            fourccTag, actualW, actualH, actualFps);
 
         // Handle edge case cameras like the Varjo Aero that send frames in YUV
         // This won't activate the IR illuminators, but it's a good idea to standardize inputs
